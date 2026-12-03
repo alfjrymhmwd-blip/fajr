@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // سجل كل شخص: الكل يقرأ (لعرض الترتيب)، وصاحبه فقط يكتب
+    match /logs/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['days', 'groups', 'gn', 'name'])
+        && request.resource.data.groups.size() <= 20;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    // المجموعات التي أنشأها كل شخص: الكل يقرأ (للانضمام بالرمز)، وصاحبها فقط يكتب
+    match /groups/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
