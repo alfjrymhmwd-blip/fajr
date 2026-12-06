@@ -79,6 +79,9 @@ h1{font-size:clamp(40px,7vw,68px);color:#fff}
 .comm .ppl b{color:var(--gold);font-size:18px;margin-inline-end:3px}
 .comm .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .comm.in{border-color:var(--gold)}
+.kick{font:inherit;font-size:12px;border:0;background:transparent;color:var(--rose);cursor:pointer;padding:2px 0;min-height:28px;text-decoration:underline}
+.danger{border-color:var(--rose)!important;color:var(--rose)!important}
+.acct{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:13px;color:var(--soft)}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--soft);margin-inline-start:6px;vertical-align:middle}
 .forms label{font-weight:700;font-size:15px}
 .forms input{font:inherit;font-size:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
@@ -194,6 +197,7 @@ img{max-width:100%}
     <div id="gbox"></div>
     <div class="forms">
       <form id="fName" style="grid-column:1/-1"><label for="myName">اسمك الذي يراه أصدقاؤك</label><input id="myName" maxlength="24" placeholder="مثلاً: أبو عبدالله" required><button class="btn">حفظ الاسم</button></form>
+      <div class="acct"><span>تبي تمسح كل بياناتك من الموقع؟</span><button type="button" class="small danger" id="delMe">حذف حسابي</button></div>
       <form id="fNew"><label for="gName">أنشئ مجموعة جديدة</label><input id="gName" maxlength="30" placeholder="مثلاً: شباب الحي" required><label class="chk"><input type="checkbox" id="gPub"> مجتمع عام يقدر أي أحد ينضم له</label><input id="gCity" maxlength="24" placeholder="المدينة (اختياري)" hidden><button class="btn">إنشاء</button></form>
       <form id="fJoin"><label for="gCode">انضم برمز مجموعة</label><input id="gCode" maxlength="8" placeholder="مثلاً: K7PX2M" dir="ltr" required><button class="btn">انضمام</button></form>
     </div>
@@ -268,12 +272,13 @@ function renderStats(){const t=totals(me);$("sWeek").textContent=ar(t.w);$("sStr
 function renderWeek(){$("week").innerHTML=[...last7].reverse().map(d=>{const b=bits(me,ymd(d));const on=b&1;return `<div class="wd"><span>${DN[d.getDay()].replace("ال","")}</span><svg viewBox="0 0 40 30"><rect width="40" height="30" rx="6" fill="${on?"#2d4a8f":"#131f45"}"/><circle cx="20" cy="${on?22:34}" r="9" fill="${b&4?"#ef8a6c":"#f2b544"}"/><rect y="24" width="40" height="6" fill="#060c20"/></svg><b>${ar(dayPts(b))}</b></div>`}).join("")}
 function renderTabs(){const g=me.groups||[];$("gtabs").innerHTML=g.map(c=>`<button type="button" class="pill" data-g="${esc(c)}" aria-pressed="${c===active}">${esc((me.gn||{})[c]||c)}</button>`).join("")}
 function renderBoard(){const box=$("gbox");if(!active){box.innerHTML=`<div class="empty"><b>لست في أي مجموعة بعد</b>أنشئ مجموعة وشارك رمزها مع أصدقائك، أو انضم برمز أرسله لك أحدهم، أو <a href="#community" style="color:var(--gold)">تصفّح المجتمعات العامة</a>.</div>`;return}
- const rows=Object.entries(members).map(([id,log])=>({id,log:id===myId?me:log}));if(myId&&!members[myId]&&(me.groups||[]).includes(active))rows.push({id:myId,log:me});
+ const meta=(myGroupsDoc&&myGroupsDoc.list&&myGroupsDoc.list[active])||activeMeta||{};const banned=meta.banned||[];
+ const rows=Object.entries(members).filter(([id])=>!banned.includes(id)).map(([id,log])=>({id,log:id===myId?me:log}));if(myId&&!members[myId]&&(me.groups||[]).includes(active))rows.push({id:myId,log:me});
  let data=rows.map(r=>({...r,...totals(r.log)})).sort((a,b)=>b.w-a.w||b.s-a.s).map((r,i)=>({...r,rank:i}));const total=data.length;
  if(data.length>50){const mine=data.find(r=>r.id===myId);data=data.slice(0,50);if(mine&&mine.rank>=50)data.push(mine)}
  const own=myGroupsDoc&&myGroupsDoc.list&&myGroupsDoc.list[active];const isPub=own?!!own.pub:comms.some(c=>c.code===active);
- box.innerHTML=`<div class="ghead"><span>الرمز: <span class="code">${esc(active)}</span>${isPub?'<span class="tag">مجتمع عام</span>':""}<span class="tag">${ar(total)} عضو</span></span><span>${own?`<button type="button" class="small" id="pubT">${own.pub?"اجعلها خاصة":"اجعلها مجتمعاً عاماً"}</button> `:""}<button type="button" class="small" id="copy">نسخ الرمز</button> <button type="button" class="small" id="leave">مغادرة</button></span></div>`+
- (data.length?data.map(r=>`<div class="row${r.id===myId?" me":""}"><span class="rk">${r.rank===0&&r.w>0?"🏆":ar(r.rank+1)}</span><div><div class="nm">${esc(r.id===myId?"أنت":(names[r.id]||"صديق"))}</div><div class="suns">${[...K7].reverse().map(k=>{const b=bits(r.log,k);return `<i class="${b&4?"m":b&1?"on":""}"></i>`}).join("")}</div><div class="meta">${ar(r.s)} فجر متتالي</div></div><span class="pts">${ar(r.w)}</span></div>`).join(""):`<div class="empty">لا أحد في المجموعة بعد.</div>`)+
+ box.innerHTML=`<div class="ghead"><span>الرمز: <span class="code">${esc(active)}</span>${isPub?'<span class="tag">مجتمع عام</span>':""}<span class="tag">${ar(total)} عضو</span></span><span>${own?`<button type="button" class="small" id="pubT">${own.pub?"اجعلها خاصة":"اجعلها مجتمعاً عاماً"}</button> `:""}<button type="button" class="small" id="copy">نسخ الرمز</button> ${own?`<button type="button" class="small danger" id="delG">حذف المجموعة</button>`:`<button type="button" class="small" id="leave">مغادرة</button>`}</span></div>`+
+ (data.length?data.map(r=>`<div class="row${r.id===myId?" me":""}"><span class="rk">${r.rank===0&&r.w>0?"🏆":ar(r.rank+1)}</span><div><div class="nm">${esc(r.id===myId?"أنت":(names[r.id]||"صديق"))}</div><div class="suns">${[...K7].reverse().map(k=>{const b=bits(r.log,k);return `<i class="${b&4?"m":b&1?"on":""}"></i>`}).join("")}</div><div class="meta">${ar(r.s)} فجر متتالي${own&&r.id!==myId?` · <button type="button" class="kick" data-kick="${esc(r.id)}">إزالة من المجموعة</button>`:""}</div></div><span class="pts">${ar(r.w)}</span></div>`).join(""):`<div class="empty">لا أحد في المجموعة بعد.</div>`)+
  `<p class="note">ترتيب آخر ٧ أيام. الدوائر: ذهبي = صلّى، وردي = في المسجد.</p>`}
 function render(){renderScene();renderDays();renderCheck();renderStats();renderWeek();renderTabs();renderBoard()}
 
@@ -281,6 +286,7 @@ function save(){if(!live){try{localStorage.setItem("rf-me",JSON.stringify(me))}c
 function flip(bit){let b=bits(me,sel);if(bit===1){b=b&1?0:1;if(b)toast("تقبّل الله، +"+ar(10))}else b^=bit;me.days={...me.days,[sel]:b};render();save()}
 
 function watch(){if(unsub){unsub();unsub=null}members={};if(!active||!live){if(!live&&active)members=active==="DEMO01"?{a:mk(5),b:mk(9),c:mk(4)}:DEMO_COMMS.some(c=>c.code===active)?demoMembers(active):{};renderBoard();return}
+ activeMeta=null;checkMeta(active);
  unsub=db.collection("logs").where("groups","array-contains",active).onSnapshot(async s=>{members={};s.docs.forEach(d=>{if(d.id!==myId)members[d.id]=d.data()||{}});Object.keys(members).forEach(i=>names[i]=String(members[i].name||"").slice(0,24)||"صديق");renderBoard()},()=>toast("تعذّر تحميل المجموعة"))}
 function setActive(c){active=c;try{localStorage.setItem("rf-active",c||"")}catch(e){}renderTabs();watch();renderBoard()}
 
@@ -290,7 +296,7 @@ async function createGroup(name,pub,city){if(!me.name){toast("اكتب اسمك 
  else{myGroupsDoc=myGroupsDoc||{codes:[],list:{}};myGroupsDoc.list[code]={name,pub:!!pub,city:city||""}}
  me.groups=[...(me.groups||[]),code];me.gn={...(me.gn||{}),[code]:name};save();setActive(code);toast(pub?"تم إنشاء المجتمع، وصار يظهر للجميع":"تم إنشاء المجموعة، شارك الرمز "+code);if(pub)loadComms()}
 async function joinGroup(code){if(!me.name){toast("اكتب اسمك أولاً");$("myName").focus();return}if((me.groups||[]).includes(code)){setActive(code);return}let name=null;
- if(live){const s=await db.collection("groups").where("codes","array-contains",code).limit(1).get();if(!s.empty){const g=s.docs[0].data();name=(g.list&&g.list[code]&&g.list[code].name)||"مجموعة"}}
+ if(live){const s=await db.collection("groups").where("codes","array-contains",code).limit(1).get();if(!s.empty){const g=s.docs[0].data();const x=g.list&&g.list[code];if(x&&(x.banned||[]).includes(myId)){toast("لا يمكنك الانضمام لهذه المجموعة");return}name=x?(x.name||"مجموعة"):null}}
  else{const d=DEMO_COMMS.find(c=>c.code===code)||(myGroupsDoc&&myGroupsDoc.list[code]);if(d)name=d.name;else if(code==="DEMO01")name="مجموعة تجربة"}
  if(!name){toast("لم نجد مجموعة بهذا الرمز");return}
  me.groups=[...(me.groups||[]),code];me.gn={...(me.gn||{}),[code]:String(name).slice(0,30)};save();setActive(code);toast("انضممت إلى "+name);renderComms();document.getElementById("gtabs").scrollIntoView({behavior:"smooth",block:"center"})}
@@ -302,6 +308,9 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
  else if(t.dataset.g)setActive(t.dataset.g)
  else if(t.dataset.join)joinGroup(t.dataset.join).catch(()=>toast("تعذّر الانضمام"))
  else if(t.dataset.view){setActive(t.dataset.view);document.getElementById("gtabs").scrollIntoView({behavior:"smooth",block:"center"})}
+ else if(t.dataset.kick){if(t.dataset.sure)kick(t.dataset.kick).catch(()=>toast("تعذّرت الإزالة"));else{t.dataset.sure=1;t.textContent="اضغط مرة ثانية للتأكيد"}}
+ else if(t.id==="delG"){if(t.dataset.sure)deleteGroup().catch(()=>toast("تعذّر حذف المجموعة"));else{t.dataset.sure=1;t.textContent="متأكد؟ اضغط مرة ثانية للحذف نهائياً"}}
+ else if(t.id==="delMe"){if(t.dataset.sure)deleteMe();else{t.dataset.sure=1;t.textContent="سيُحذف سجلك ومجموعاتك نهائياً. اضغط مرة ثانية"}}
  else if(t.id==="pubT")togglePub().catch(()=>toast("تعذّر التغيير"))
  else if(t.id==="copy"){navigator.clipboard.writeText(active).then(()=>toast("تم نسخ الرمز"),()=>toast("الرمز: "+active))}
  else if(t.id==="leave"){if(t.dataset.sure){me.groups=me.groups.filter(c=>c!==active);save();setActive(me.groups[0]||null);toast("غادرت المجموعة")}else{t.dataset.sure=1;t.textContent="اضغط مرة أخرى للتأكيد"}}});
@@ -333,6 +342,17 @@ function renderComms(){const q=($("cSearch").value||"").trim();let list=comms.fi
  if(!comms.length){$("clist").innerHTML=`<div class="empty" style="grid-column:1/-1"><b>لا توجد مجتمعات عامة بعد</b>كن أول من يبدأ: أنشئ مجموعة وفعّل خيار «مجتمع عام».</div>`;return}
  if(!list.length){$("clist").innerHTML=`<div class="empty" style="grid-column:1/-1">لا نتائج لهذا البحث.</div>`;return}
  $("clist").innerHTML=list.map(c=>{const inn=(me.groups||[]).includes(c.code);return `<div class="comm${inn?" in":""}"><div><h3>${esc(c.name)}</h3>${c.city?`<span class="meta">${esc(c.city)}</span>`:""}</div><div class="foot"><div class="ppl"><span><b>${ar(commCount[c.code]||0)}</b>عضو</span><span><b>${ar(commToday[c.code]||0)}</b>صلّوا الفجر اليوم</span></div>${inn?`<button type="button" class="small" data-view="${esc(c.code)}">منضم ✓ عرض الترتيب</button>`:`<button type="button" class="btn" data-join="${esc(c.code)}">انضمام</button>`}</div></div>`}).join("")}
+let activeMeta=null;
+function dropGroup(code,msg){me.groups=(me.groups||[]).filter(c=>c!==code);if(me.gn)delete me.gn[code];save();if(active===code)setActive(me.groups[0]||null);else renderTabs();if(msg)toast(msg);renderComms()}
+async function checkMeta(code){if(!live)return;try{const q=await db.collection("groups").where("codes","array-contains",code).limit(1).get();if(code!==active)return;
+ const d=q.empty?null:q.docs[0];const x=d&&((d.data()||{}).list||{})[code];
+ if(!x){if(!(myGroupsDoc&&myGroupsDoc.list&&myGroupsDoc.list[code]))dropGroup(code,"هذه المجموعة حذفها صاحبها");return}
+ activeMeta={owner:d.id,...x};if((x.banned||[]).includes(myId)){dropGroup(code,"تمت إزالتك من هذه المجموعة");return}renderBoard()}catch(e){}}
+async function writeOwn(){if(!myGroupsDoc)return;myGroupsDoc.codes=Object.keys(myGroupsDoc.list||{});myGroupsDoc.hasPublic=Object.values(myGroupsDoc.list||{}).some(x=>x&&x.pub);if(live)await db.doc("groups/"+myId).set(myGroupsDoc)}
+async function kick(uid){const own=myGroupsDoc&&myGroupsDoc.list&&myGroupsDoc.list[active];if(!own||uid===myId)return;own.banned=[...new Set([...(own.banned||[]),uid])];await writeOwn();delete members[uid];toast("تمت إزالة "+(names[uid]||"العضو")+" من المجموعة");renderBoard();loadComms()}
+async function deleteGroup(){const code=active;if(!(myGroupsDoc&&myGroupsDoc.list&&myGroupsDoc.list[code]))return;delete myGroupsDoc.list[code];await writeOwn();dropGroup(code,"تم حذف المجموعة");loadComms()}
+async function deleteMe(){clearTimeout(saveT);saveT=null;try{if(live){await db.doc("logs/"+myId).delete().catch(()=>{});await db.doc("groups/"+myId).delete().catch(()=>{});await firebase.auth().currentUser.delete().catch(()=>firebase.auth().signOut())}}catch(e){}
+ try{["rf-me","rf-name","rf-active"].forEach(k=>localStorage.removeItem(k))}catch(e){}toast("تم حذف حسابك وبياناتك");setTimeout(()=>location.reload(),1200)}
 async function togglePub(){const own=myGroupsDoc&&myGroupsDoc.list&&myGroupsDoc.list[active];if(!own)return;own.pub=!own.pub;myGroupsDoc.hasPublic=Object.values(myGroupsDoc.list).some(x=>x&&x.pub);
  if(live)await db.doc("groups/"+myId).set(myGroupsDoc);toast(own.pub?"صارت مجتمعاً عاماً يظهر للجميع":"صارت خاصة، تظهر فقط لمن عنده الرمز");renderBoard();loadComms()}
 
