@@ -42,6 +42,8 @@ h1{font-size:clamp(40px,7vw,68px);color:#fff}
 .today{margin:-4px 0 14px;color:var(--soft);font-size:15px}
 .today b{color:var(--ink)}
 .big{width:100%;font:700 clamp(22px,3vw,30px)/1.2 "Reem Kufi",sans-serif;border:2px dashed var(--gold);background:transparent;color:var(--gold);border-radius:18px;padding:22px 12px;cursor:pointer;transition:transform .15s}
+.big.locked{border-color:var(--line);color:var(--soft);cursor:not-allowed}
+.big.locked:hover{transform:none}
 .big:hover{transform:translateY(-2px)}
 .big.on{background:var(--gold);color:#2a1c00;border-style:solid}
 .big small{display:block;font:500 14px "IBM Plex Sans Arabic",sans-serif;margin-top:4px;opacity:.85}
@@ -269,7 +271,10 @@ function renderScene(){const on=bits(me,K7[0])&1;$("dawn").setAttribute("opacity
 function renderDays(){const d=new Date();let h="";try{h=new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"}).format(d)}catch(e){}
  $("days").innerHTML=`اليوم: <b>${DN[d.getDay()]} ${new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"long"}).format(d)}</b>${h?" · "+esc(h):""}`}
 setInterval(()=>{if(ymd(new Date())!==K7[0]&&!saveT)location.reload()},60000);
-function renderCheck(){const b=bits(me,sel),on=b&1,isT=sel===K7[0];const big=$("big");big.classList.toggle("on",!!on);big.setAttribute("aria-pressed",!!on);big.innerHTML=on?`صلّيت الفجر ✓<small>تقبّل الله منك، اضغط للتراجع</small>`:`نعم، صلّيت الفجر${isT?"":" ذلك اليوم"}<small>اضغط لتسجيلها</small>`;
+function lockInfo(){try{const p=place(locs[0]);if(!p)return null;const[y,m,d]=tzDate(p.tz,0);const f=calcTimes(y,m,d,p.lat,p.lng,p.m).fajr;if(!f||Date.now()>=f)return null;return{f,tz:p.tz,name:p.name}}catch(e){return null}}
+let wasLocked=null;
+function renderCheck(){const b=bits(me,sel),on=b&1,L=on?null:lockInfo();wasLocked=!!L;const big=$("big");big.classList.toggle("on",!!on);big.classList.toggle("locked",!!L);big.disabled=!!L;big.setAttribute("aria-pressed",!!on);
+ big.innerHTML=on?`صلّيت الفجر ✓<small>تقبّل الله منك، اضغط للتراجع</small>`:L?`التسجيل يفتح مع أذان الفجر<small>الفجر ${fmt(L.f,L.tz)} في ${esc(L.name)} · بعد <span id="lockCd" dir="ltr">${hms(L.f-Date.now())}</span></small>`:`نعم، صلّيت الفجر<small>اضغط لتسجيلها</small>`;
  $("opts").innerHTML=OPTS.map(([k,l,p])=>`<button type="button" class="opt${b&B[k]?" on":""}" data-o="${k}" ${on?"":"disabled"}><b>${p}</b>${l}</button>`).join("");
  $("dayp").innerHTML=`نقاط هذا اليوم: <b>${ar(dayPts(b))}</b>`}
 function renderStats(){const t=totals(me);$("sWeek").textContent=ar(t.w);$("sStreak").textContent=ar(t.s);$("sTotal").textContent=ar(t.t)}
@@ -287,7 +292,7 @@ function renderBoard(){const box=$("gbox");if(!active){box.innerHTML=`<div class
 function render(){renderScene();renderDays();renderCheck();renderStats();renderWeek();renderTabs();renderBoard()}
 
 function save(){if(!live){try{localStorage.setItem("rf-me",JSON.stringify(me))}catch(e){}return}clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;db.doc("logs/"+myId).set({days:me.days,groups:me.groups,gn:me.gn,name:me.name||""}).catch(e=>toast(e&&e.code==="permission-denied"?"لا تملك صلاحية الحفظ":"تعذّر الحفظ، تحقّق من الاتصال"))},400)}
-function flip(bit){if(sel!==K7[0]||ymd(new Date())!==K7[0]){location.reload();return}let b=bits(me,sel);if(bit===1){b=b&1?0:1;if(b)toast("تقبّل الله، +"+ar(10))}else b^=bit;me.days={...me.days,[sel]:b};render();save()}
+function flip(bit){if(!(bits(me,sel)&1)&&lockInfo()){toast("التسجيل يفتح مع أذان الفجر");renderCheck();return}if(sel!==K7[0]||ymd(new Date())!==K7[0]){location.reload();return}let b=bits(me,sel);if(bit===1){b=b&1?0:1;if(b)toast("تقبّل الله، +"+ar(10))}else b^=bit;me.days={...me.days,[sel]:b};render();save()}
 
 function watch(){if(unsub){unsub();unsub=null}members={};if(!active||!live){if(!live&&active)members=active==="DEMO01"?{a:mk(5),b:mk(9),c:mk(4)}:DEMO_COMMS.some(c=>c.code===active)?demoMembers(active):{};renderBoard();return}
  activeMeta=null;checkMeta(active);
@@ -417,8 +422,9 @@ function loadLocs(){let s=null;try{s=JSON.parse(localStorage.getItem("rf-locs"))
  $("method").value=gMethod;$("country").value=String(locs[0].c>=0?locs[0].c:0);fillRegions()}
 function fillRegions(){const c=+$("country").value;const custom=c===-1;$("region").hidden=custom;$("lat").hidden=!custom;$("lng").hidden=!custom;
  if(!custom)$("region").innerHTML=COUNTRIES[c][3].map((r,i)=>`<option value="${i}">${r[0]}</option>`).join("")}
-function renderLocs(){$("locs").innerHTML=locs.map((l,i)=>{const p=place(l);if(!p)return"";return `<div class="loc${i===0?" main":""}"><button type="button" class="star" data-main="${i}" aria-pressed="${i===0}" aria-label="اجعلها الرئيسية" title="المنطقة الرئيسية">★</button><div class="n">${esc(p.name)}<small>${esc(p.sub)} · <span data-left="${i}"></span></small></div><span class="ft" data-ft="${i}"></span>${locs.length>1?`<button type="button" class="x" data-rm="${i}" aria-label="حذف ${esc(p.name)}">×</button>`:"<span></span>"}</div>`}).join("");tickTimes()}
-function tickTimes(){locs.forEach((l,i)=>{const p=place(l);if(!p)return;const f=fajrInfo(p);const ft=document.querySelector(`[data-ft="${i}"]`),lf=document.querySelector(`[data-left="${i}"]`);if(ft)ft.textContent=fmt(f.fajr,p.tz);if(lf)lf.textContent=f.state==="now"?"وقت الفجر الآن":left(f.until-Date.now());
+function renderLocs(){setTimeout(()=>{try{renderCheck()}catch(e){}},0);$("locs").innerHTML=locs.map((l,i)=>{const p=place(l);if(!p)return"";return `<div class="loc${i===0?" main":""}"><button type="button" class="star" data-main="${i}" aria-pressed="${i===0}" aria-label="اجعلها الرئيسية" title="المنطقة الرئيسية">★</button><div class="n">${esc(p.name)}<small>${esc(p.sub)} · <span data-left="${i}"></span></small></div><span class="ft" data-ft="${i}"></span>${locs.length>1?`<button type="button" class="x" data-rm="${i}" aria-label="حذف ${esc(p.name)}">×</button>`:"<span></span>"}</div>`}).join("");tickTimes()}
+function tickTimes(){try{const L=bits(me,sel)&1?null:lockInfo();if(!!L!==wasLocked)renderCheck();else if(L&&$("lockCd"))$("lockCd").textContent=hms(L.f-Date.now())}catch(e){}
+ locs.forEach((l,i)=>{const p=place(l);if(!p)return;const f=fajrInfo(p);const ft=document.querySelector(`[data-ft="${i}"]`),lf=document.querySelector(`[data-left="${i}"]`);if(ft)ft.textContent=fmt(f.fajr,p.tz);if(lf)lf.textContent=f.state==="now"?"وقت الفجر الآن":left(f.until-Date.now());
   if(i===0){$("nxLbl").textContent=f.state==="now"?"وقت الفجر الآن، باقي على الشروق":"الفجر القادم";$("nxT").textContent=fmt(f.state==="now"?f.until:f.fajr,p.tz);$("nxCd").textContent=f.until?hms(f.until-Date.now()):"";$("nxPl").textContent=p.name+"، "+p.sub}});
  $("tNote").textContent=`الطريقة: ${gMethod==="auto"?"تلقائية حسب كل دولة":METHODS[gMethod][0]}. محسوبة فلكياً على جهازك وقد تختلف دقيقة أو دقيقتين عن تقويم مسجدك، فاعتمد أذان مسجدك. اضغط ★ لتجعل المنطقة رئيسية للعدّاد.`}
 $("country").addEventListener("change",fillRegions);
